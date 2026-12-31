@@ -79,6 +79,40 @@ From the `{{ app_name }}/` directory:
 
 - `make release-build` - Creates the Docker image for deployment to the cloud
 
+##### Run a background job from the release image
+
+A file import can run as a separate Node process. The web container keeps running `node server.js`. Start a second container from the same image with the job command. The job doesn't need a Next.js route.
+
+To try it, create `scripts/count-lines.mjs` in `{{ app_name }}/`. It counts nonempty lines from standard input, ignoring whitespace-only lines.
+
+```js
+import { createInterface } from "node:readline";
+
+const lines = createInterface({ input: process.stdin, crlfDelay: Infinity });
+let count = 0;
+for await (const line of lines) {
+  if (line.trim()) count += 1;
+}
+console.log(count);
+```
+
+The Dockerfile copies `scripts/` into the build, but the standalone Next.js output doesn't include this script. Add this line in the `release` stage after the `.next/static` copy:
+
+```dockerfile
+COPY --from=builder --chown=nextjs:nodejs /app/scripts/count-lines.mjs ./scripts/count-lines.mjs
+```
+
+From `{{ app_name }}/`, build once and run the job:
+
+```bash
+docker build --target release -t app-jobs:local .
+printf 'first\n\nsecond\n' | docker run --rm -i --network none app-jobs:local node scripts/count-lines.mjs
+```
+
+Expect `2` and an exit code of `0`. Running the image without a command still starts the web server.
+
+For an upload, save the file in shared storage and pass its ID to a one-off task. Give the task permission to read the file and check its exit code. The web server's HTTP health check doesn't apply to the task. If the job imports additional packages, bundle them with the job or install them in the image. Next.js only traces dependencies it can find from the app.
+
 ## 🖼️ Storybook
 
 Storybook is a [frontend workshop](https://bradfrost.com/blog/post/a-frontend-workshop-environment/) for developing and documenting pages and components in isolation. It allows you to render the same React components and files in the `src/` directory in a browser, without the need for a server or database. This allows you to develop and manually test components without having to run the entire Next.js application.
