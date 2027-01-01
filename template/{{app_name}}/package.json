@@ -24,7 +24,7 @@
     "ts:check": "tsc --noEmit"
   },
   "dependencies": {
-    "@trussworks/react-uswds": "^10.0.2",
+    "@trussworks/react-uswds": "^13.0.0",
     "@uswds/uswds": "^3.13.0",
     "lodash": "^4.17.21",
     "next": "^15.5.9",
